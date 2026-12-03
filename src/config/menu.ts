@@ -13,7 +13,7 @@ export const packages = [
     liters: 50,
     hours: 4,
     priceKzt: 250000,
-    description: 'Больше пива и ещё один час для длинного вечера.',
+    description: 'Ещё 20 литров и час за +30 000 ₸',
   },
 ] as const;
 export type PackageId = (typeof packages)[number]['id'] | '';

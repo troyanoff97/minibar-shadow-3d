@@ -8,9 +8,13 @@ import {
   Group,
   LatheGeometry,
   Matrix4,
+  MathUtils,
   SRGBColorSpace,
   Vector2,
   type InstancedMesh,
+  type MeshBasicMaterial,
+  type MeshStandardMaterial,
+  type PointLight,
 } from 'three';
 import { mediaUrl } from '../lib/asset';
 
@@ -26,7 +30,29 @@ function surface(width: number, height: number, draw: (ctx: CanvasRenderingConte
   return map;
 }
 
-function Cabinet() {
+function Cabinet({ active, moving }: Pick<SceneProps, 'active' | 'moving'>) {
+  const strip = useRef<MeshStandardMaterial>(null);
+  const plaque = useRef<MeshBasicMaterial>(null);
+  const sweep = useRef<PointLight>(null);
+  const lightProgress = useRef(0);
+
+  useFrame(({ invalidate }, delta) => {
+    if (!active || lightProgress.current === 1 || !strip.current || !plaque.current || !sweep.current) return;
+    // Shader compilation or a hidden tab can leave a long gap between the first frames.
+    const t = moving ? Math.min(1, lightProgress.current + Math.min(delta, 0.1) / 1.15) : 1;
+    const ignition = MathUtils.smoothstep(t, 0.12, 0.46);
+    const travel = MathUtils.smoothstep(t, 0.22, 0.92);
+
+    strip.current.emissiveIntensity = 2 * ignition;
+    strip.current.color.set('#ffcf7e').multiplyScalar(0.14 + 0.86 * ignition);
+    sweep.current.position.x = MathUtils.lerp(-1.8, 1.8, travel);
+    sweep.current.intensity = 5 * Math.sin(Math.PI * travel);
+    plaque.current.color.setScalar(0.17 + 0.83 * MathUtils.smoothstep(t, 0.57, 1));
+
+    lightProgress.current = t;
+    if (t < 1) invalidate();
+  });
+
   const battens = useRef<InstancedMesh>(null);
   const [grain, sign, crest, oak] = useMemo(
     () => [
@@ -160,8 +186,9 @@ function Cabinet() {
       </mesh>
       <mesh position={[0, 2.59, 0]}>
         <boxGeometry args={[3.54, 0.045, 1.67]} />
-        <meshStandardMaterial color="#ffcf7e" emissive="#ffb65a" emissiveIntensity={2} />
+        <meshStandardMaterial ref={strip} emissive="#ffb65a" emissiveIntensity={2} />
       </mesh>
+      <pointLight ref={sweep} position={[-1.8, 2.19, 1.35]} color="#ffad51" intensity={0} distance={3} />
       <RoundedBox args={[3.83, 0.18, 1.92]} radius={0.055} smoothness={3} position={[0, 2.71, 0]}>
         <meshStandardMaterial map={grain} roughness={0.42} />
       </RoundedBox>
@@ -171,7 +198,7 @@ function Cabinet() {
       </mesh>
       <mesh position={[0, 1.4, 0.892]}>
         <planeGeometry args={[2.8, 0.61]} />
-        <meshBasicMaterial map={sign} />
+        <meshBasicMaterial ref={plaque} map={sign} />
       </mesh>
       {[-1, 1].map((side) => (
         <group key={side} position={[side * 1.8, 1.3, 0]}>
@@ -329,7 +356,7 @@ function Display({ active, moving, onReady, onLoss }: SceneProps) {
       <directionalLight position={[-3, 6, 4]} color="#ffd099" intensity={2.2} />
       <directionalLight position={[4, 4, -1]} color="#f7d8b9" intensity={1.25} />
       <group ref={root} rotation={[0, -0.22, 0]}>
-        <Cabinet />
+        <Cabinet active={active} moving={moving} />
       </group>
     </>
   );

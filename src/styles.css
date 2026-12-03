@@ -522,6 +522,10 @@ p {
   color: #40372d;
   font-size: 15px;
 }
+.hard .pack-body p {
+  font: 700 clamp(19px, 1.7vw, 26px) / 1.2 var(--display);
+  color: #28231b;
+}
 .pack-body img {
   height: 126px;
   width: 47%;

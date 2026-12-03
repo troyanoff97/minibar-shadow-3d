@@ -79,7 +79,7 @@ export default function App() {
                 </p>
                 <div className="hero-actions">
                   <a className="primary" href="#inquiry">
-                    Обсудить мероприятие <Icon name="diagonal" size={17} />
+                    Подготовить запрос <Icon name="diagonal" size={17} />
                   </a>
                   <a className="text-link" href="#packages">
                     К пакетам <Icon name="down" size={16} />
