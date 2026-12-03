@@ -8,6 +8,7 @@ import {
   Group,
   LatheGeometry,
   Matrix4,
+  OrthographicCamera,
   MathUtils,
   SRGBColorSpace,
   Vector2,
@@ -30,16 +31,22 @@ function surface(width: number, height: number, draw: (ctx: CanvasRenderingConte
   return map;
 }
 
-function Cabinet({ active, moving }: Pick<SceneProps, 'active' | 'moving'>) {
+function Cabinet({ active, moving, plaqueVisible, onReady }: Omit<SceneProps, 'onLoss'>) {
+  const firstDraw = useRef(true);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    invalidate();
+  }, [invalidate, active, moving, plaqueVisible]);
   const strip = useRef<MeshStandardMaterial>(null);
   const plaque = useRef<MeshBasicMaterial>(null);
   const sweep = useRef<PointLight>(null);
   const lightProgress = useRef(0);
 
-  useFrame(({ invalidate }, delta) => {
+  useFrame((_, delta) => {
     if (!active || lightProgress.current === 1 || !strip.current || !plaque.current || !sweep.current) return;
     // Shader compilation or a hidden tab can leave a long gap between the first frames.
-    const t = moving ? Math.min(1, lightProgress.current + Math.min(delta, 0.1) / 1.15) : 1;
+    const advance = plaqueVisible ? Math.min(delta, 0.1) / 1.15 : 0;
+    const t = moving ? Math.min(1, lightProgress.current + advance) : 1;
     const ignition = MathUtils.smoothstep(t, 0.12, 0.46);
     const travel = MathUtils.smoothstep(t, 0.22, 0.92);
 
@@ -50,7 +57,7 @@ function Cabinet({ active, moving }: Pick<SceneProps, 'active' | 'moving'>) {
     plaque.current.color.setScalar(0.17 + 0.83 * MathUtils.smoothstep(t, 0.57, 1));
 
     lightProgress.current = t;
-    if (t < 1) invalidate();
+    if (plaqueVisible && t < 1) invalidate();
   });
 
   const battens = useRef<InstancedMesh>(null);
@@ -82,7 +89,7 @@ function Cabinet({ active, moving }: Pick<SceneProps, 'active' | 'moving'>) {
         c.strokeStyle = '#d9ad76';
         c.lineWidth = 7;
         c.strokeRect(6, 6, 756, 152);
-        c.font = 'bold 101px Arial';
+        c.font = 'bold 129px Arial';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillStyle = '#f0d2a9';
@@ -172,31 +179,41 @@ function Cabinet({ active, moving }: Pick<SceneProps, 'active' | 'moving'>) {
   const metal = '#b39870';
   return (
     <group>
-      <mesh position={[0, 1.33, 0]}>
-        <boxGeometry args={[3.45, 2.56, 1.6]} />
-        <meshStandardMaterial color="#211b16" />
-      </mesh>
-      <instancedMesh ref={battens} args={[undefined, undefined, 79]}>
-        <boxGeometry args={[0.049, 2.42, 0.041]} />
-        <meshStandardMaterial map={oak} roughness={0.61} />
-      </instancedMesh>
-      <mesh position={[0, 0.07, 0]}>
-        <boxGeometry args={[3.5, 0.14, 1.65]} />
-        <meshStandardMaterial color="#2b211b" />
-      </mesh>
-      <mesh position={[0, 2.59, 0]}>
-        <boxGeometry args={[3.54, 0.045, 1.67]} />
-        <meshStandardMaterial ref={strip} emissive="#ffb65a" emissiveIntensity={2} />
-      </mesh>
+      <group scale-x={0.96}>
+        <mesh position={[0, 1.33, 0]}>
+          <boxGeometry args={[3.45, 2.56, 1.6]} />
+          <meshStandardMaterial color="#211b16" />
+        </mesh>
+        <instancedMesh ref={battens} args={[undefined, undefined, 79]}>
+          <boxGeometry args={[0.049, 2.42, 0.041]} />
+          <meshStandardMaterial map={oak} roughness={0.61} />
+        </instancedMesh>
+        <mesh position={[0, 0.07, 0]}>
+          <boxGeometry args={[3.5, 0.14, 1.65]} />
+          <meshStandardMaterial color="#2b211b" />
+        </mesh>
+        <mesh position={[0, 2.59, 0]}>
+          <boxGeometry args={[3.54, 0.045, 1.67]} />
+          <meshStandardMaterial ref={strip} emissive="#ffb65a" emissiveIntensity={2} />
+        </mesh>
+      </group>
       <pointLight ref={sweep} position={[-1.8, 2.19, 1.35]} color="#ffad51" intensity={0} distance={3} />
       <RoundedBox args={[3.83, 0.18, 1.92]} radius={0.055} smoothness={3} position={[0, 2.71, 0]}>
         <meshStandardMaterial map={grain} roughness={0.42} />
       </RoundedBox>
-      <mesh position={[0, 1.4, 0.854]}>
+      <mesh position={[0, 1.335, 0.854]}>
         <boxGeometry args={[2.82, 0.63, 0.065]} />
         <meshStandardMaterial color="#35291b" />
       </mesh>
-      <mesh position={[0, 1.4, 0.892]}>
+      <mesh
+        position={[0, 1.335, 0.892]}
+        onAfterRender={() => {
+          if (firstDraw.current) {
+            firstDraw.current = false;
+            onReady();
+          }
+        }}
+      >
         <planeGeometry args={[2.8, 0.61]} />
         <meshBasicMaterial ref={plaque} map={sign} />
       </mesh>
@@ -214,11 +231,11 @@ function Cabinet({ active, moving }: Pick<SceneProps, 'active' | 'moving'>) {
           ))}
         </group>
       ))}
-      <mesh position={[-0.6, 3.67, -0.39]}>
-        <planeGeometry args={[1.55, 2.02]} />
+      <mesh position={[-0.53, 3.75, -0.39]}>
+        <planeGeometry args={[1.59, 1.93]} />
         <meshBasicMaterial map={figure} transparent alphaTest={0.03} toneMapped={false} />
       </mesh>
-      <group position={[1.07, 2.8, 0]} scale={1.22}>
+      <group position={[1.25, 2.8, 0]} scale={1.29}>
         <mesh geometry={column}>
           <meshStandardMaterial color="#efdfbd" roughness={0.23} />
         </mesh>
@@ -281,15 +298,23 @@ function Cabinet({ active, moving }: Pick<SceneProps, 'active' | 'moving'>) {
   );
 }
 
-type SceneProps = { active: boolean; moving: boolean; onReady: () => void; onLoss: () => void };
-function Display({ active, moving, onReady, onLoss }: SceneProps) {
+type SceneProps = {
+  active: boolean;
+  moving: boolean;
+  plaqueVisible: boolean;
+  onReady: () => void;
+  onLoss: () => void;
+};
+function Display({ active, moving, plaqueVisible, onReady, onLoss }: SceneProps) {
   const root = useRef<Group>(null);
   const { gl, camera, invalidate, size } = useThree();
   const target = useRef({ x: 0, y: 0 });
   useEffect(() => {
-    const aspect = size.width / size.height;
-    camera.position.set(0, 3.42, Math.max(7.45, 6.8 / aspect));
-    camera.lookAt(0, 2.3, 0);
+    if (!(camera instanceof OrthographicCamera)) return;
+    // In the source photo the 3.83-unit counter spans 468 of the 480 pixels.
+    camera.zoom = (size.width / 480) * (468 / 3.83);
+    camera.position.set(0, 3.41, 8);
+    camera.lookAt(0, 2.41, 0);
     camera.updateProjectionMatrix();
     invalidate();
   }, [camera, invalidate, size]);
@@ -300,12 +325,10 @@ function Display({ active, moving, onReady, onLoss }: SceneProps) {
       onLoss();
     };
     el.addEventListener('webglcontextlost', lost);
-    const frame = requestAnimationFrame(onReady);
     return () => {
-      cancelAnimationFrame(frame);
       el.removeEventListener('webglcontextlost', lost);
     };
-  }, [gl, onReady, onLoss]);
+  }, [gl, onLoss]);
   useEffect(() => {
     const area = gl.domElement.closest<HTMLElement>('.stage');
     const reset = () => {
@@ -346,17 +369,17 @@ function Display({ active, moving, onReady, onLoss }: SceneProps) {
     const rot = root.current.rotation,
       t = target.current;
     const blend = moving ? 1 - Math.exp(-Math.min(delta, 0.05) * 12) : 1;
-    rot.y += (-0.22 + t.x - rot.y) * blend;
+    rot.y += (t.x - rot.y) * blend;
     rot.x += (t.y - rot.x) * blend;
-    if (Math.abs(rot.y + 0.22 - t.x) + Math.abs(rot.x - t.y) > 0.00025) invalidate();
+    if (Math.abs(rot.y - t.x) + Math.abs(rot.x - t.y) > 0.00025) invalidate();
   });
   return (
     <>
       <hemisphereLight args={['#fff1d9', '#6d4d36', 1.7]} />
       <directionalLight position={[-3, 6, 4]} color="#ffd099" intensity={2.2} />
       <directionalLight position={[4, 4, -1]} color="#f7d8b9" intensity={1.25} />
-      <group ref={root} rotation={[0, -0.22, 0]}>
-        <Cabinet active={active} moving={moving} />
+      <group ref={root} scale={[1, 1.075, 1]}>
+        <Cabinet active={active} moving={moving} plaqueVisible={plaqueVisible} onReady={onReady} />
       </group>
     </>
   );
@@ -365,7 +388,8 @@ export default function BarModel(props: SceneProps) {
   return (
     <Canvas
       frameloop={props.active ? 'demand' : 'never'}
-      camera={{ fov: 39, near: 0.1, far: 40 }}
+      orthographic
+      camera={{ near: 0.1, far: 40 }}
       dpr={[1, 1.5]}
       gl={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
     >

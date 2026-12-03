@@ -16,6 +16,8 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: () => void
 }
 export function Stage({ moving }: { moving: boolean }) {
   const stage = useRef<HTMLDivElement>(null);
+  const plaqueArea = useRef<HTMLSpanElement>(null);
+  const [plaqueVisible, setPlaqueVisible] = useState(false);
   const [available, setAvailable] = useState(false),
     [ready, setReady] = useState(false),
     [photo, setPhoto] = useState(false);
@@ -41,9 +43,16 @@ export function Stage({ moving }: { moving: boolean }) {
       sync();
     });
     observer.observe(stage.current!);
+    // The marker covers the sign in the shared photograph and camera frame.
+    const plaqueObserver = new IntersectionObserver(
+      ([entry]) => setPlaqueVisible(entry.intersectionRatio >= 0.99),
+      { threshold: 0.99 },
+    );
+    plaqueObserver.observe(plaqueArea.current!);
     document.addEventListener('visibilitychange', sync);
     return () => {
       observer.disconnect();
+      plaqueObserver.disconnect();
       document.removeEventListener('visibilitychange', sync);
     };
   }, []);
@@ -57,30 +66,39 @@ export function Stage({ moving }: { moving: boolean }) {
     >
       <div className="studio-light" />
       <div className="floor-shadow" />
-      <img
-        className="stage-photo"
-        alt="Бармен за подсвеченной деревянной стойкой MINI BAR"
-        aria-hidden={showModel}
-        src={mediaUrl('web/bar-bartender-cutout-480.webp')}
-        srcSet={
-          mediaUrl('web/bar-bartender-cutout-480.webp') +
-          ' 480w, ' +
-          mediaUrl('web/bar-bartender-cutout-960.webp') +
-          ' 960w'
-        }
-        sizes="(max-width: 760px) 60vw, 36vw"
-        fetchPriority="high"
-        width="480"
-        height="718"
-      />
-      <div className="canvas-layer" aria-hidden="true">
-        {started && available && (
-          <SceneBoundary onError={onLoss}>
-            <Suspense fallback={null}>
-              <Model active={active && !photo} moving={moving} onLoss={onLoss} onReady={onReady} />
-            </Suspense>
-          </SceneBoundary>
-        )}
+      <div className="stage-frame">
+        <img
+          className="stage-photo"
+          alt="Бармен за подсвеченной деревянной стойкой MINI BAR"
+          aria-hidden={showModel}
+          src={mediaUrl('web/bar-bartender-cutout-480.webp')}
+          srcSet={
+            mediaUrl('web/bar-bartender-cutout-480.webp') +
+            ' 480w, ' +
+            mediaUrl('web/bar-bartender-cutout-960.webp') +
+            ' 960w'
+          }
+          sizes="(max-width: 760px) 60vw, 36vw"
+          fetchPriority="high"
+          width="480"
+          height="718"
+        />
+        <div className="canvas-layer" aria-hidden="true">
+          {started && available && (
+            <SceneBoundary onError={onLoss}>
+              <Suspense fallback={null}>
+                <Model
+                  active={active && !photo}
+                  moving={moving}
+                  plaqueVisible={plaqueVisible}
+                  onLoss={onLoss}
+                  onReady={onReady}
+                />
+              </Suspense>
+            </SceneBoundary>
+          )}
+        </div>
+        <span ref={plaqueArea} className="plaque-area" aria-hidden="true" />
       </div>
       <div className="view-switch" role="group" aria-label="Вид стойки">
         {available && ready ? (
