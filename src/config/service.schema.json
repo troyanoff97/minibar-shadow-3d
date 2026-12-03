@@ -1,0 +1,39 @@
+{
+  "@context": "https://schema.org",
+  "@type": "Service",
+  "name": "Аренда выездного мини-бара MINI BAR в Алматы",
+  "serviceType": "Аренда мобильного бара для мероприятий",
+  "areaServed": {
+    "@type": "City",
+    "name": "Алматы"
+  },
+  "description": "Мобильный MINI BAR с двумя пакетами аренды. Условия выезда и состав обслуживания согласуются перед бронированием.",
+  "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Пакеты аренды MINI BAR",
+    "itemListElement": [
+      {
+        "@type": "Offer",
+        "name": "LIGHT",
+        "price": "220000",
+        "priceCurrency": "KZT",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Пакет LIGHT",
+          "description": "30 литров пива и 3 часа. Условия обслуживания и выезда согласуются отдельно."
+        }
+      },
+      {
+        "@type": "Offer",
+        "name": "HARD",
+        "price": "250000",
+        "priceCurrency": "KZT",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Пакет HARD",
+          "description": "50 литров пива и 4 часа. Условия обслуживания и выезда согласуются отдельно."
+        }
+      }
+    ]
+  }
+}

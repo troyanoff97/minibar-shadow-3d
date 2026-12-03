@@ -1,0 +1,125 @@
+import { readFile, writeFile, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
+
+const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+const distRoot = join(projectRoot, 'dist');
+const argumentsList = process.argv.slice(2);
+const modePosition = argumentsList.indexOf('--mode');
+const mode = modePosition === -1 ? 'production' : argumentsList[modePosition + 1];
+
+if (!mode || !/^[A-Za-z0-9_-]+$/.test(mode)) {
+  throw new Error('Provide a valid mode: node scripts/build-metadata.mjs --mode production');
+}
+
+// Node 24 parses dotenv files. Match Vite file precedence; shell/CI env wins.
+// Values in this starter must be literal. Variable interpolation is intentionally rejected.
+const fileEnvironment = {};
+for (const filename of ['.env', '.env.local', `.env.${mode}`, `.env.${mode}.local`]) {
+  try {
+    Object.assign(fileEnvironment, parseEnv(await readFile(join(projectRoot, filename), 'utf8')));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+}
+const environment = { ...fileEnvironment, ...process.env };
+
+function readLiteral(name, fallback = '') {
+  const value = String(environment[name] ?? fallback).trim();
+  if (value.includes('${')) {
+    throw new Error(`${name} must be a literal value; dotenv interpolation is not supported by the metadata step.`);
+  }
+  return value;
+}
+
+function normalizeBase(value) {
+  const segments = value.split('/').filter(Boolean);
+  if (segments.some((part) => part === '.' || part === '..' || !/^[A-Za-z0-9._~-]+$/.test(part))) {
+    throw new Error('VITE_BASE_PATH must be / or an ASCII project path such as /minibar-shadow-3d/.');
+  }
+  return segments.length ? `/${segments.join('/')}/` : '/';
+}
+
+const indexableRaw = readLiteral('VITE_INDEXABLE', 'false').toLowerCase();
+if (!['true', 'false'].includes(indexableRaw)) {
+  throw new Error('VITE_INDEXABLE must be exactly true or false.');
+}
+const indexable = indexableRaw === 'true';
+const base = normalizeBase(readLiteral('VITE_BASE_PATH', '/'));
+const siteUrlRaw = readLiteral('VITE_SITE_URL');
+let siteUrl = null;
+
+if (siteUrlRaw) {
+  let parsed;
+  try {
+    parsed = new URL(siteUrlRaw);
+  } catch {
+    throw new Error('VITE_SITE_URL must be an absolute deployed HTTPS URL, or empty for local work.');
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  const reserved = /(^|\.)(localhost|example\.(com|net|org)|invalid|test|example)$/.test(hostname);
+  const numericHost = /^[\d.]+$/.test(hostname) || hostname.includes(':');
+
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || reserved || numericHost || !hostname.includes('.')) {
+    throw new Error('VITE_SITE_URL must be a real public HTTPS page URL without credentials, query, hash, localhost, IP, or example domain.');
+  }
+
+  parsed.pathname = parsed.pathname.endsWith('/') ? parsed.pathname : `${parsed.pathname}/`;
+  if (parsed.pathname !== base) {
+    throw new Error(`VITE_SITE_URL pathname (${parsed.pathname}) must match VITE_BASE_PATH (${base}).`);
+  }
+  siteUrl = parsed.href;
+}
+
+if (indexable && !siteUrl) {
+  throw new Error('VITE_INDEXABLE=true requires the real VITE_SITE_URL. Keep indexable=false for local or incomplete work.');
+}
+
+const escapeMarkup = (value) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[char]));
+const robotsContent = indexable ? 'index, follow' : 'noindex, follow';
+const managedTags = [`    <meta name="robots" content="${robotsContent}" />`];
+const seo = JSON.parse(await readFile(join(projectRoot,'src/config/seo.json'),'utf8'));
+const schema = JSON.parse(await readFile(join(projectRoot,'src/config/service.schema.json'),'utf8'));
+managedTags.push(
+  `<meta name="description" content="${escapeMarkup(seo.description)}" />`,
+  `<meta property="og:title" content="${escapeMarkup(seo.openGraph.title)}" />`,
+  `<meta property="og:description" content="${escapeMarkup(seo.openGraph.description)}" />`,
+  `<script type="application/ld+json">${JSON.stringify(schema).replace(/</g,'\\u003c')}</script>`,
+);
+if (siteUrl) {
+  managedTags.push(`<meta property="og:image" content="${escapeMarkup(new URL('media/share.jpg',siteUrl).href)}" />`);
+  managedTags.push(`<meta property="og:image:alt" content="${escapeMarkup(seo.openGraph.image.alt)}" />`);
+  managedTags.push(`    <link rel="canonical" href="${escapeMarkup(siteUrl)}" />`);
+  managedTags.push(`    <meta property="og:url" content="${escapeMarkup(siteUrl)}" />`);
+}
+
+let html = await readFile(join(distRoot, 'index.html'), 'utf8');
+if (!/<\/head\s*>/i.test(html)) throw new Error('dist/index.html must contain a closing head tag.');
+
+// Avoid duplicate/stale managed SEO tags even if the implementation adds them outside the block.
+html = html
+  .replace(/<meta\b(?=[^>]*\bname\s*=\s*["']robots["'])[^>]*>\s*/gi, '')
+  .replace(/<meta\b(?=[^>]*\bproperty\s*=\s*["']og:url["'])[^>]*>\s*/gi, '')
+  .replace(/<link\b(?=[^>]*\brel\s*=\s*["']canonical["'])[^>]*>\s*/gi, '');
+
+const block = `<!-- BUILD_METADATA_START -->\n${managedTags.join('\n')}\n    <!-- BUILD_METADATA_END -->`;
+const managedBlock = /<!--\s*BUILD_METADATA_START\s*-->[\s\S]*?<!--\s*BUILD_METADATA_END\s*-->/i;
+html = managedBlock.test(html)
+  ? html.replace(managedBlock, block)
+  : html.replace(/<\/head\s*>/i, `${block}\n  </head>`);
+
+await writeFile(join(distRoot, 'index.html'), html, 'utf8');
+
+if (indexable && siteUrl) {
+  const sitemapUrl = new URL('sitemap.xml', siteUrl).href;
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${escapeMarkup(siteUrl)}</loc></url>\n</urlset>\n`;
+  await writeFile(join(distRoot, 'sitemap.xml'), sitemap, 'utf8');
+  await writeFile(join(distRoot, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${sitemapUrl}\n`, 'utf8');
+} else {
+  await rm(join(distRoot, 'sitemap.xml'), { force: true });
+  await writeFile(join(distRoot, 'robots.txt'), 'User-agent: *\nAllow: /\n', 'utf8');
+}
+
+console.log(`[metadata] mode=${mode}; indexable=${indexable}; base=${base}; canonical=${siteUrl ?? '(local: omitted)'}`);
