@@ -2,7 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { birthday, discounted, money, packages, type PackageId } from '../config/menu';
 import { businessContacts } from '../config/business';
 import { Icon } from '../components/Icon';
-type Props = { selected: PackageId; select: (id: PackageId) => void };
+type Props = {
+  selected: PackageId;
+  select: (id: PackageId) => void;
+  promo: boolean;
+  setPromo: (promo: boolean) => void;
+};
 function localDate() {
   const now = new Date();
   return [
@@ -11,9 +16,8 @@ function localDate() {
     String(now.getDate()).padStart(2, '0'),
   ].join('-');
 }
-export function Inquiry({ selected, select }: Props) {
-  const [promo, setPromo] = useState(false),
-    [draft, setDraft] = useState<string | null>(null),
+export function Inquiry({ selected, select, promo, setPromo }: Props) {
+  const [draft, setDraft] = useState<string | null>(null),
     [status, setStatus] = useState(''),
     [minDate, setMinDate] = useState('');
   const result = useRef<HTMLTextAreaElement>(null);
@@ -27,7 +31,7 @@ export function Inquiry({ selected, select }: Props) {
   }, []);
   useEffect(() => {
     clear();
-  }, [selected]);
+  }, [selected, promo]);
   function prepare(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -54,7 +58,7 @@ export function Inquiry({ selected, select }: Props) {
       'Подскажите, свободна ли дата, что входит в обслуживание, каковы условия выезда и итоговая цена?',
     );
     setDraft(lines.join('\n'));
-    setStatus('Запрос готов. Скопируйте его; канал связи MINI BAR добавим после согласования.');
+    setStatus('Запрос готов. Проверьте детали и скопируйте сообщение.');
     requestAnimationFrame(() => result.current?.focus());
   }
   async function copy() {
@@ -141,9 +145,11 @@ export function Inquiry({ selected, select }: Props) {
               <input type="checkbox" checked={promo} onChange={(e) => setPromo(e.target.checked)} />
               Уточнить скидку {birthday.percent}% ко дню рождения
             </label>
-            {promo && pack && (
-              <p className="estimate wide">
-                Предварительно со скидкой — {money(discounted(pack.priceKzt))}. Итог подтвердит бар.
+            {pack && (
+              <p className="estimate wide" aria-live="polite">
+                {promo
+                  ? 'Предварительно со скидкой — ' + money(discounted(pack.priceKzt))
+                  : pack.name + ' по акции — ' + money(pack.priceKzt)}. Итог подтвердит бар.
               </p>
             )}
             <button className="primary wide" type="submit">

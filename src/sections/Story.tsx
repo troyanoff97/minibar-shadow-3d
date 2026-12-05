@@ -1,21 +1,24 @@
 import { Icon } from '../components/Icon';
 import { beers, birthday, discounted, faq, money, packages, photos, type PackageId } from '../config/menu';
 import { mediaUrl } from '../lib/asset';
-export function Packages({ selected, select }: { selected: PackageId; select: (id: PackageId) => void }) {
+type PackageProps = {
+  selected: PackageId;
+  select: (id: PackageId) => void;
+  setPromo: (promo: boolean) => void;
+};
+export function Packages({ selected, select, setPromo }: PackageProps) {
   return (
     <section className="section packages" id="packages">
       <div className="wrap">
         <div className="section-heading">
           <div>
-            <p className="kicker">Пакеты аренды</p>
+            <p className="kicker">Акция на аренду MINI BAR</p>
             <h2>
-              Выберите <em>масштаб вечера.</em>
+              Ваша выгода — <em>{money(packages[0].previousPriceKzt - packages[0].priceKzt)}</em>
             </h2>
           </div>
           <p>
-            Два формата для вашей площадки.
-            <br />
-            Ориентируйтесь на объём и время.
+            Скидка действует на оба пакета. Выберите, сколько пива и времени нужно для вашего праздника.
           </p>
         </div>
         <div className="package-grid">
@@ -38,7 +41,10 @@ export function Packages({ selected, select }: { selected: PackageId; select: (i
                 />
               </div>
               <div className="pack-foot">
-                <strong>{money(p.priceKzt)}</strong>
+                <div className="pack-price">
+                  <span>Было <s>{money(p.previousPriceKzt)}</s></span>
+                  <strong>{money(p.priceKzt)}</strong>
+                </div>
                 <a href="#inquiry" aria-label={'Выбрать пакет ' + p.name} onClick={() => select(p.id)}>
                   {selected === p.id ? 'Выбран' : 'Выбрать'}{' '}
                   <Icon name={selected === p.id ? 'check' : 'arrow'} size={18} />
@@ -47,15 +53,34 @@ export function Packages({ selected, select }: { selected: PackageId; select: (i
             </article>
           ))}
         </div>
-        <div className="offer">
+        <div className="offer" id="birthday">
           <div className="discount">−{birthday.percent}%</div>
           <div>
-            <h3>В честь дня рождения</h3>
+            <h3>Скидка именинникам</h3>
             <p>
-              За {birthday.daysBefore} дня до дня рождения и {birthday.daysAfter} дня после. Предварительно —{' '}
-              {packages.map((p) => p.name + ' за ' + money(discounted(p.priceKzt))).join(', ')}. Применимость
-              акции и итог подтвердит бар.
+              Отмечайте в день рождения, за {birthday.daysBefore} дня до или {birthday.daysAfter} дня после.
+              Выберите пакет, чтобы запросить дополнительную скидку. Цены предварительные, итог подтвердит бар.
             </p>
+          </div>
+          <div className="offer-links">
+            {packages.map((p) => (
+              <a
+                key={p.id}
+                href="#inquiry"
+                aria-label={'Запросить ' + p.name + ' ко дню рождения за ' + money(discounted(p.priceKzt))}
+                onClick={() => {
+                  select(p.id);
+                  setPromo(true);
+                }}
+              >
+                <span>
+                  {p.name}
+                  <small>{p.liters} л · {p.hours} ч</small>
+                </span>
+                <strong>{money(discounted(p.priceKzt))}</strong>
+                <Icon name="arrow" size={18} />
+              </a>
+            ))}
           </div>
         </div>
       </div>

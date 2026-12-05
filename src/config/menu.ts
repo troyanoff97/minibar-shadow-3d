@@ -5,7 +5,8 @@ export const packages = [
     liters: 30,
     hours: 3,
     priceKzt: 220000,
-    description: 'Камерный формат для встречи друзей или семейного праздника.',
+    previousPriceKzt: 520000,
+    description: 'Для вечера в кругу друзей или семейного праздника.',
   },
   {
     id: 'hard',
@@ -13,6 +14,7 @@ export const packages = [
     liters: 50,
     hours: 4,
     priceKzt: 250000,
+    previousPriceKzt: 550000,
     description: 'Ещё 20 литров и час за +30 000 ₸',
   },
 ] as const;
@@ -82,7 +84,7 @@ export const faq = [
   ],
   [
     'Как действует скидка на день рождения?',
-    'Предложение действует за ' +
+    'Скидка действует в день рождения, за ' +
       birthday.daysBefore +
       ' дня до дня рождения и ' +
       birthday.daysAfter +
