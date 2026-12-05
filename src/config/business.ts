@@ -5,10 +5,9 @@ export interface BusinessContacts {
   email: string | null;
 }
 
-/** No confirmed MINI BAR order channel was supplied. Do not substitute developer contacts. */
 export const businessContacts: BusinessContacts = {
   phone: null,
-  whatsapp: null,
+  whatsapp: '+7 705 865 75 02',
   telegram: null,
   email: null,
 };

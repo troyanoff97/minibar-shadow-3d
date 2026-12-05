@@ -904,6 +904,10 @@ p {
   border-top: 1px solid #514a3c;
   padding-top: 15px;
 }
+.section-intro .fine strong {
+  white-space: nowrap;
+  color: var(--ink);
+}
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -977,9 +981,11 @@ input[type='date'] {
 }
 .result {
   margin-top: 12px;
+  display: grid;
+  gap: 12px;
 }
-.result button {
-  margin-top: 12px;
+.result .fine {
+  margin: 0;
 }
 .result button:disabled {
   opacity: 0.6;
@@ -1394,6 +1400,11 @@ footer {
     height: 28px;
   }
 }
+@media (max-width: 440px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
 @media (max-width: 359px) {
   .wrap {
     width: calc(100% - 32px);
@@ -1418,12 +1429,6 @@ footer {
   }
   .stat-grid {
     width: calc(100% - 12px);
-  }
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-  .form-grid .wide {
-    grid-column: auto;
   }
   .beer-copy dl {
     gap: 12px;

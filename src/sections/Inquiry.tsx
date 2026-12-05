@@ -40,26 +40,26 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
     const lines = [
       'Здравствуйте! Хочу обсудить выездной MINI BAR в Алматы.',
       'Дата: ' + [day, month, year].join('.'),
-      'Повод: ' + (get('occasion') || 'уточняется'),
-      'Гостей: ' + (get('guests') || 'уточняется'),
       'Пакет: ' +
         (pack
           ? pack.name + ' — ' + pack.liters + ' л, ' + pack.hours + ' часа, ' + money(pack.priceKzt)
-          : 'пока выбираю'),
-      'Площадка: ' + (get('place') || 'уточняется'),
+          : 'помогите выбрать — ' + packages.map((p) => p.name + ' за ' + money(p.priceKzt)).join(' или ')),
     ];
     if (promo)
       lines.push(
         'Интересует скидка ко дню рождения.' +
           (pack ? ' Предварительно со скидкой — ' + money(discounted(pack.priceKzt)) + '.' : ''),
       );
+    if (get('occasion')) lines.push('Повод: ' + get('occasion'));
+    if (get('guests')) lines.push('Гостей: ' + get('guests'));
+    if (get('place')) lines.push('Площадка: ' + get('place'));
     if (get('comment')) lines.push('Комментарий: ' + get('comment'));
     lines.push(
       'Подскажите, свободна ли дата, что входит в обслуживание, каковы условия выезда и итоговая цена?',
     );
     setDraft(lines.join('\n'));
-    setStatus('Запрос готов. Проверьте детали и скопируйте сообщение.');
-    requestAnimationFrame(() => result.current?.focus());
+    setStatus('Запрос готов. Проверьте детали перед отправкой.');
+    requestAnimationFrame(() => result.current?.closest('section')?.focus());
   }
   async function copy() {
     if (!draft) return;
@@ -82,8 +82,12 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
             <br />
             <em>ваш вечер?</em>
           </h2>
-          <p>Расскажите, где и когда собираетесь. Из этих деталей получится сообщение для MINI BAR.</p>
-          <p className="fine">Канал связи бара уточняется. Пока запрос можно подготовить и скопировать.</p>
+          <p>Укажите дату и выберите пакет. Цена и детали праздника появятся в тексте запроса.</p>
+          {businessContacts.whatsapp && (
+            <p className="fine">
+              WhatsApp MINI BAR · <strong>{businessContacts.whatsapp}</strong>
+            </p>
+          )}
         </div>
         <div>
           <form className="form-grid" onSubmit={prepare} onChange={clear}>
@@ -96,6 +100,17 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
                 min={minDate}
                 onFocus={(e) => (e.currentTarget.min = localDate())}
               />
+            </label>
+            <label>
+              Пакет
+              <select value={selected} name="package" onChange={(e) => select(e.target.value as PackageId)}>
+                <option value="">Пока выбираю</option>
+                {packages.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {money(p.priceKzt)}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
               Повод
@@ -116,17 +131,6 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
                 step="1"
                 placeholder="Примерно"
               />
-            </label>
-            <label>
-              Пакет
-              <select value={selected} name="package" onChange={(e) => select(e.target.value as PackageId)}>
-                <option value="">Пока выбираю</option>
-                {packages.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} · {money(p.priceKzt)}
-                  </option>
-                ))}
-              </select>
             </label>
             <label className="wide">
               Площадка или район
@@ -160,7 +164,7 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
             {status}
           </p>
           {draft !== null && (
-            <div className="result">
+            <section className="result" aria-label="Готовый запрос" tabIndex={-1}>
               <label>
                 Текст запроса
                 <textarea
@@ -173,11 +177,12 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
                   }}
                 />
               </label>
-              <button type="button" className="outline-button" disabled={!draft.trim()} onClick={copy}>
-                Скопировать сообщение
-              </button>
+              {businessContacts.whatsapp && (
+                <p className="fine">В чате MINI BAR нажмите «Отправить», чтобы бар получил запрос.</p>
+              )}
               {businessContacts.whatsapp && draft.trim() && (
                 <a
+                  className="primary"
                   href={
                     'https://wa.me/' +
                     businessContacts.whatsapp.replace(/\D/g, '') +
@@ -187,10 +192,13 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Перейти в WhatsApp
+                  Открыть WhatsApp <Icon name="diagonal" size={17} />
                 </a>
               )}
-            </div>
+              <button type="button" className="outline-button" disabled={!draft.trim()} onClick={copy}>
+                Скопировать сообщение
+              </button>
+            </section>
           )}
         </div>
       </div>
