@@ -98,6 +98,7 @@ const managedTags = [
 ];
 if (indexable && siteUrl === 'https://minibar.kz/') {
   managedTags.push(meta('name', 'google-site-verification', 'SPhafz21KYslYmYzGungyYcqHI9S8l5X4m3Poj04sD8'));
+  managedTags.push(meta('name', 'yandex-verification', '205d0e105758f185'));
 }
 if (siteUrl) {
   const image = new URL('media/share.jpg', siteUrl).href;
