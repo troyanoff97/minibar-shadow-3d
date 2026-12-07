@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $secret === '' ||
 require_once __DIR__ . '/team.php';
 $update = json_decode((string) file_get_contents('php://input', false, null, 0, 65536), true);
 try {
-    $reply = teamCommand(teamDatabase($private, $config), $update ?? [], $config['invite_hash']);
+    $reply = teamCommand(teamDatabase($private, $config), $update ?? [], $config['owner_start_hash'] ?? '');
     if ($reply) echo json_encode($reply, JSON_UNESCAPED_UNICODE);
 } catch (Throwable $error) {
     http_response_code(503);
