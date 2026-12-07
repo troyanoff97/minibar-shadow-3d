@@ -31,7 +31,10 @@ jobs:
           VITE_BASE_PATH: /
           VITE_SITE_URL: https://minibar.kz/
           VITE_INDEXABLE: 'true'
-        run: npm run build
+          VITE_INQUIRY_API: /api/inquiry.php
+        run: |
+          npm run build
+          node scripts/build-inquiry.mjs
       - name: Install FTPS client
         run: |
           sudo apt-get update -qq
