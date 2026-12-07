@@ -17,6 +17,7 @@ try {
     'Подготовить запрос',
   ])
     assert.ok(app.includes(text));
+  assert.match(app, /<input(?=[^>]*type="tel")(?=[^>]*name="phone")(?=[^>]*\brequired\b)[^>]*>/);
   assert.equal((app.match(/<h1\b/g) ?? []).length, 1);
   const file = 'dist/index.html';
   const html = await readFile(file, 'utf8');

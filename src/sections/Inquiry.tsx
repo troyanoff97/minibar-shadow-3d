@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { preload } from 'react-dom';
 import { birthday, discounted, money, packages, type PackageId } from '../config/menu';
 import { businessContacts, phoneUrl, whatsappUrl } from '../config/business';
 import { Icon } from '../components/Icon';
+import { InquiryReceipt, pourArtwork } from '../components/InquiryReceipt';
 type Props = {
   selected: PackageId;
   select: (id: PackageId) => void;
@@ -26,7 +28,7 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
   const [sending, setSending] = useState(false);
   const [acceptedPhone, setAcceptedPhone] = useState('');
   const busy = useRef(false);
-  const confirmation = useRef<HTMLElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const result = useRef<HTMLTextAreaElement>(null);
   const pack = packages.find((p) => p.id === selected);
   function clear() {
@@ -45,9 +47,17 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
       .catch(() => {}); // The existing WhatsApp flow remains available.
     return () => controller.abort();
   }, []);
-  useEffect(() => {
-    if (acceptedPhone) confirmation.current?.focus();
-  }, [acceptedPhone]);
+  function closeReceipt() {
+    formRef.current?.reset();
+    select('');
+    setPromo(false);
+    clear();
+    requestAnimationFrame(() => {
+      const form = formRef.current;
+      form?.focus({ preventScroll: true });
+      form?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    });
+  }
   useEffect(() => {
     clear();
   }, [selected, promo]);
@@ -58,15 +68,16 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
     const data = new FormData(form);
     const get = (name: string) => String(data.get(name) ?? '').trim();
     const phone = get('phone');
+    if (!/^\+?[0-9() -]+$/.test(phone) || !/^\d{10,15}$/.test(phone.replace(/\D/g, ''))) {
+      const input = form.elements.namedItem('phone') as HTMLInputElement;
+      input.setCustomValidity('Укажите номер телефона с кодом страны, от 10 до 15 цифр.');
+      input.reportValidity();
+      return;
+    }
     let feedback = 'Запрос готов. Проверьте детали перед отправкой.';
     if (direct && endpoint) {
-      if (!/^\+?[0-9() -]+$/.test(phone) || !/^\d{10,15}$/.test(phone.replace(/\D/g, ''))) {
-        const input = form.elements.namedItem('phone') as HTMLInputElement;
-        input.setCustomValidity('Укажите номер телефона с кодом страны, от 10 до 15 цифр.');
-        input.reportValidity();
-        return;
-      }
       busy.current = true;
+      preload(pourArtwork, { as: 'image' });
       setSending(true);
       setDraft(null);
       setStatus('');
@@ -107,7 +118,7 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
           ? pack.name + ' — ' + pack.liters + ' л, ' + pack.hours + ' часа, ' + money(pack.priceKzt)
           : 'помогите выбрать — ' + packages.map((p) => p.name + ' за ' + money(p.priceKzt)).join(' или ')),
     ];
-    if (phone) lines.push('Телефон для связи: ' + phone);
+    lines.push('Телефон для связи: ' + phone);
     if (promo)
       lines.push(
         'Интересует скидка ко дню рождения.' +
@@ -147,7 +158,7 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
           </h2>
           <p>{direct
             ? 'Оставьте дату и телефон. Администратор MINI BAR свяжется с вами, чтобы обсудить ваш вечер.'
-            : 'Укажите дату и выберите пакет. Цена и детали праздника появятся в тексте запроса.'}</p>
+            : 'Оставьте телефон и дату. Мы добавим их в сообщение для MINI BAR в WhatsApp.'}</p>
           {(whatsappUrl || phoneUrl) && (
             <p className="fine inquiry-contacts">
               {whatsappUrl && (
@@ -164,102 +175,99 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
           )}
         </div>
         <div>
-          {acceptedPhone ? (
-            <section className="receipt" tabIndex={-1} ref={confirmation} aria-labelledby="receipt-title">
-              <Icon name="check" size={30} />
-              <h3 id="receipt-title">Спасибо! Заявка принята.</h3>
-              <p>Мы свяжемся с вами по номеру <strong>{acceptedPhone}</strong>, чтобы подтвердить доступность даты и обсудить детали.</p>
-              <button type="button" className="outline-button" onClick={clear}>Оставить ещё одну заявку</button>
-            </section>
-          ) : (
-            <form onSubmit={prepare} onChange={clear} aria-busy={sending}>
-              <fieldset className="form-grid" disabled={sending}>
-                <label>
-                  Дата мероприятия <span className="accent">*</span>
-                  <input
-                    type="date"
-                    name="date"
-                    required
-                    min={minDate}
-                    onFocus={(e) => (e.currentTarget.min = localDate())}
-                  />
-                </label>
-                <label>
-                  Пакет
-                  <select value={selected} name="package" onChange={(e) => select(e.target.value as PackageId)}>
-                    <option value="">Пока выбираю</option>
-                    {packages.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} · {money(p.priceKzt)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {direct && (
-                  <label className="wide">
-                    Телефон для связи <span className="accent">*</span>
-                    <input
-                      type="tel"
-                      name="phone"
-                      autoComplete="tel"
-                      required
-                      maxLength={32}
-                      placeholder="+7 700 123 45 67"
-                      onInput={(e) => e.currentTarget.setCustomValidity('')}
-                    />
-                  </label>
-                )}
-                <label>
-                  Повод
-                  <select name="occasion" defaultValue="">
-                    <option value="">Выберите повод</option>
-                    {['День рождения', 'Корпоратив', 'Свадьба', 'Встреча друзей', 'Другой повод'].map((v) => (
-                      <option key={v}>{v}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Число гостей
-                  <input
-                    name="guests"
-                    type="number"
-                    inputMode="numeric"
-                    min="1"
-                    step="1"
-                    placeholder="Примерно"
-                  />
-                </label>
-                <label className="wide">
-                  Площадка или район
-                  <input name="place" maxLength={220} placeholder="Где планируете собраться?" />
-                </label>
-                <label className="wide">
-                  Комментарий
-                  <textarea
-                    name="comment"
-                    rows={2}
-                    maxLength={1500}
-                    placeholder="Что важно учесть для вашего вечера?"
-                  />
-                </label>
-                <label className="check wide">
-                  <input type="checkbox" checked={promo} onChange={(e) => setPromo(e.target.checked)} />
-                  Уточнить скидку {birthday.percent}% ко дню рождения
-                </label>
-                {pack && (
-                  <p className="estimate wide" aria-live="polite">
-                    {promo
-                      ? 'Предварительно со скидкой — ' + money(discounted(pack.priceKzt))
-                      : pack.name + ' по акции — ' + money(pack.priceKzt)}. Итог подтвердит бар.
-                  </p>
-                )}
-                {direct && <p className="fine wide">При отправке телефон и детали заявки получат сотрудники MINI BAR в Telegram, чтобы связаться с вами.</p>}
-                <button className="primary wide" type="submit">
-                  {sending ? 'Отправляем…' : direct ? 'Отправить заявку' : 'Подготовить запрос'} <Icon name="arrow" />
-                </button>
-              </fieldset>
-            </form>
-          )}
+          {acceptedPhone && <InquiryReceipt phone={acceptedPhone} onClose={closeReceipt} />}
+          <form
+            ref={formRef}
+            className={acceptedPhone ? 'inquiry-form-covered' : undefined}
+            tabIndex={-1}
+            onSubmit={prepare}
+            onChange={clear}
+            aria-busy={sending}
+          >
+            <fieldset className="form-grid" disabled={sending}>
+              <label className="wide">
+                Телефон для связи <span className="accent">*</span>
+                <input
+                  type="tel"
+                  name="phone"
+                  autoComplete="tel"
+                  required
+                  maxLength={32}
+                  placeholder="+7 700 123 45 67"
+                  onInput={(e) => e.currentTarget.setCustomValidity('')}
+                />
+              </label>
+              <label>
+                Дата мероприятия <span className="accent">*</span>
+                <input
+                  type="date"
+                  name="date"
+                  required
+                  min={minDate}
+                  onFocus={(e) => (e.currentTarget.min = localDate())}
+                />
+              </label>
+              <label>
+                Пакет
+                <select value={selected} name="package" onChange={(e) => select(e.target.value as PackageId)}>
+                  <option value="">Пока выбираю</option>
+                  {packages.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} · {money(p.priceKzt)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Повод
+                <select name="occasion" defaultValue="">
+                  <option value="">Выберите повод</option>
+                  {['День рождения', 'Корпоратив', 'Свадьба', 'Встреча друзей', 'Другой повод'].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Число гостей
+                <input
+                  name="guests"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  step="1"
+                  placeholder="Примерно"
+                />
+              </label>
+              <label className="wide">
+                Площадка или район
+                <input name="place" maxLength={220} placeholder="Где планируете собраться?" />
+              </label>
+              <label className="wide">
+                Комментарий
+                <textarea
+                  name="comment"
+                  rows={2}
+                  maxLength={1500}
+                  placeholder="Что важно учесть для вашего вечера?"
+                />
+              </label>
+              <label className="check wide">
+                <input type="checkbox" checked={promo} onChange={(e) => setPromo(e.target.checked)} />
+                Уточнить скидку {birthday.percent}% ко дню рождения
+              </label>
+              {pack && (
+                <p className="estimate wide" aria-live="polite">
+                  {promo
+                    ? 'Предварительно со скидкой — ' + money(discounted(pack.priceKzt))
+                    : pack.name + ' по акции — ' + money(pack.priceKzt)}. Итог подтвердит бар.
+                </p>
+              )}
+              {direct && <p className="fine wide">При отправке телефон и детали заявки получат сотрудники MINI BAR в Telegram, чтобы связаться с вами.</p>}
+              <button className="primary wide" type="submit">
+                {sending ? 'Отправляем…' : direct ? 'Отправить заявку' : 'Подготовить запрос'} <Icon name="arrow" />
+              </button>
+            </fieldset>
+          </form>
           <p role="status" className="result-status">
             {status}
           </p>
