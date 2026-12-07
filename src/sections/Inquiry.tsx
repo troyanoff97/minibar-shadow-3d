@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { birthday, discounted, money, packages, type PackageId } from '../config/menu';
-import { businessContacts } from '../config/business';
+import { businessContacts, phoneUrl, whatsappUrl } from '../config/business';
 import { Icon } from '../components/Icon';
 type Props = {
   selected: PackageId;
@@ -83,9 +83,18 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
             <em>ваш вечер?</em>
           </h2>
           <p>Укажите дату и выберите пакет. Цена и детали праздника появятся в тексте запроса.</p>
-          {businessContacts.whatsapp && (
-            <p className="fine">
-              WhatsApp MINI BAR · <strong>{businessContacts.whatsapp}</strong>
+          {(whatsappUrl || phoneUrl) && (
+            <p className="fine inquiry-contacts">
+              {whatsappUrl && (
+                <a href={whatsappUrl} target="_blank" rel="noreferrer">
+                  <Icon name="chat" size={17} /> Написать в WhatsApp
+                </a>
+              )}
+              {phoneUrl && (
+                <a href={phoneUrl} aria-label={'Позвонить по телефону ' + businessContacts.phone}>
+                  <Icon name="phone" size={16} /> {businessContacts.phone}
+                </a>
+              )}
             </p>
           )}
         </div>
@@ -177,18 +186,13 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
                   }}
                 />
               </label>
-              {businessContacts.whatsapp && (
+              {whatsappUrl && (
                 <p className="fine">В чате MINI BAR нажмите «Отправить», чтобы бар получил запрос.</p>
               )}
-              {businessContacts.whatsapp && draft.trim() && (
+              {whatsappUrl && draft.trim() && (
                 <a
                   className="primary"
-                  href={
-                    'https://wa.me/' +
-                    businessContacts.whatsapp.replace(/\D/g, '') +
-                    '?text=' +
-                    encodeURIComponent(draft)
-                  }
+                  href={whatsappUrl + '?text=' + encodeURIComponent(draft)}
                   target="_blank"
                   rel="noreferrer"
                 >

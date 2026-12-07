@@ -40,6 +40,15 @@ export function useMotion() {
             clearProps: 'transform',
             scrollTrigger: { trigger: '#packages', start: 'top 80%', once: true },
           });
+          for (const photo of document.querySelectorAll('.photo-grid figure')) {
+            gsap.from(photo.querySelector('img'), {
+              scale: 1.07,
+              duration: 0.9,
+              ease: 'power2.out',
+              clearProps: 'transform',
+              scrollTrigger: { trigger: photo, start: 'top 88%', once: true },
+            });
+          }
         });
         const visibility = () => {
           for (const animation of ctx.getTweens()) {

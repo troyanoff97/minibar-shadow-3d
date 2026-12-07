@@ -135,8 +135,7 @@ p {
 .stat,
 .pack-top,
 .pack-foot,
-.footer-row,
-.mobile-cta a {
+.footer-row {
   display: flex;
   align-items: center;
 }
@@ -244,8 +243,7 @@ p {
   overflow: hidden;
 }
 .menu-button,
-.mobile-menu,
-.mobile-cta {
+.mobile-menu {
   display: none;
 }
 .hero-main {
@@ -904,9 +902,22 @@ p {
   border-top: 1px solid #514a3c;
   padding-top: 15px;
 }
-.section-intro .fine strong {
-  white-space: nowrap;
+.inquiry-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.inquiry-contacts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
   color: var(--ink);
+  white-space: nowrap;
+}
+.inquiry-contacts a:hover,
+.inquiry-contacts svg {
+  color: var(--gold);
 }
 .form-grid {
   display: grid;
@@ -1004,6 +1015,81 @@ footer {
 }
 .footer-row p {
   margin-right: auto;
+}
+html {
+  scroll-padding-bottom: calc(82px + env(safe-area-inset-bottom));
+}
+.contact-dock {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid #776044;
+  border-radius: 32px;
+  background: #201c17;
+  box-shadow: 0 6px 24px #0005;
+}
+.contact-dock a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 24px;
+}
+.dock-chat {
+  gap: 9px;
+  padding-right: 6px;
+}
+.dock-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 41px;
+  height: 41px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #241a0e;
+}
+.dock-chat small,
+.dock-chat strong {
+  display: block;
+}
+.dock-chat small {
+  color: #dfbc91;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.dock-chat strong {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.dock-call {
+  gap: 6px;
+  padding-inline: 10px;
+  background: #373027;
+  color: var(--ink);
+  font-size: 13px;
+}
+.dock-chat:hover strong,
+.dock-call:hover {
+  color: var(--gold);
+}
+@media (max-width: 340px) {
+  .dock-chat { gap: 6px; padding-right: 0; }
+  .dock-call { width: 44px; justify-content: center; }
+  .dock-call span { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='on'] :is(.contact-dock, .result) {
+    animation: contact-enter 340ms cubic-bezier(.2,.8,.2,1) both;
+  }
+}
+@keyframes contact-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 @media (min-width: 1600px) {
   .hero-main:before {
@@ -1268,26 +1354,9 @@ footer {
   .footer-row p {
     font-size: 12px;
   }
-  .mobile-cta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    position: fixed;
-    bottom: 0;
-    inset-inline: 0;
-    z-index: 9;
-    background: #191812f7;
-    border-top: 1px solid var(--line);
-    padding: 5px 20px calc(5px + env(safe-area-inset-bottom));
-    font-size: 13px;
-    box-shadow: 0 -3px 14px #0003;
-  }
-  .mobile-cta a {
-    min-height: 44px;
-    color: var(--gold);
-    gap: 7px;
-    font-weight: bold;
+  .contact-dock {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 570px) {
@@ -1442,6 +1511,10 @@ footer {
   .character ul {
     grid-template-columns: 1fr 1fr;
   }
+}
+@media (max-width: 319px) {
+  .head-row .logo { font-size: 24px; }
+  .head-cta svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *,

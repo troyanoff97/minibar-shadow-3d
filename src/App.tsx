@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Header } from './components/Header';
 import { Icon, Logo, type IconName } from './components/Icon';
 import { useMotion } from './components/Motion';
-import { birthday, discounted, packages, money, type PackageId } from './config/menu';
+import { phoneUrl, whatsappUrl } from './config/business';
+import { birthday, packages, money, type PackageId } from './config/menu';
 import { Stage } from './scene/Stage';
 import { Atmosphere, Beer, Details, Packages } from './sections/Story';
 import { Inquiry } from './sections/Inquiry';
@@ -35,15 +36,13 @@ export default function App() {
   const [selected, select] = useState<PackageId>(''),
     [promo, setPromo] = useState(false),
     [showBar, setShowBar] = useState(false);
-  const pack = packages.find((p) => p.id === selected);
   useEffect(() => {
-    const hero = document.querySelector('.hero-main')!,
-      inquiry = document.getElementById('inquiry')!;
+    const hero = document.querySelector('.hero-main')!;
+    const inquiry = document.getElementById('inquiry')!;
+    // Anchor jumps can leave a fraction of the hero's last pixel on screen.
     const update = () =>
-      setShowBar(
-        hero.getBoundingClientRect().bottom <= 0 && inquiry.getBoundingClientRect().top > innerHeight,
-      );
-    const observer = new IntersectionObserver(update);
+      setShowBar(hero.getBoundingClientRect().bottom <= 1 && inquiry.getBoundingClientRect().top > innerHeight);
+    const observer = new IntersectionObserver(update, { rootMargin: '-1px 0px 0px' });
     observer.observe(hero);
     observer.observe(inquiry);
     update();
@@ -138,17 +137,22 @@ export default function App() {
           <a href="#top">Наверх ↑</a>
         </div>
       </footer>
-      {showBar && (
-        <aside className="mobile-cta">
-          <span>
-            {pack?.name ?? 'Аренда'} ·{' '}
-            {pack
-              ? promo ? '≈ ' + money(discounted(pack.priceKzt)) : money(pack.priceKzt)
-              : 'от ' + money(light.priceKzt)}
-          </span>
-          <a href="#inquiry">
-            Обсудить дату <Icon name="diagonal" size={15} />
-          </a>
+      {showBar && (whatsappUrl || phoneUrl) && (
+        <aside className="contact-dock" aria-label="Быстрая связь с MINI BAR">
+          {whatsappUrl && (
+            <a className="dock-chat" href={whatsappUrl} target="_blank" rel="noreferrer">
+              <span className="dock-icon"><Icon name="chat" size={23} /></span>
+              <span>
+                <small>Есть вопросы?</small>
+                <strong>Написать в WhatsApp</strong>
+              </span>
+            </a>
+          )}
+          {phoneUrl && (
+            <a className="dock-call" href={phoneUrl} aria-label="Позвонить по телефону в MINI BAR">
+              <Icon name="phone" size={18} /> <span>Позвонить</span>
+            </a>
+          )}
         </aside>
       )}
     </>
