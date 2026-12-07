@@ -12,6 +12,6 @@
 
 ## Публикация
 
-GitHub Actions публикует основную ветку через GitHub Pages. Workflow получает адрес сайта из настроек Pages и передаёт его в сборку. Демо использует `noindex, follow`. Пример локальных параметров приведён в `.env.example`.
+При обновлении `main` GitHub Actions собирает сайт для `https://minibar.kz/` и публикует его на Hoster.KZ по FTPS. Учётная запись `minibar_publish` ограничена папкой сайта. При смене её пароля обновите секрет `HOSTER_FTPS_PASSWORD` в настройках Actions. Файлы загружаются перед заменой главной страницы. GitHub Pages публикует демонстрационную копию с `noindex, follow`.
 
 Лицензия и уведомление для локального шрифта Open Sans Condensed находятся в `public/media/fonts/`.

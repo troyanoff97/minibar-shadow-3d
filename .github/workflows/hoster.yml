@@ -1,0 +1,57 @@
+name: Publish minibar.kz
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minibar-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://minibar.kz/
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Build for the production domain
+        env:
+          VITE_BASE_PATH: /
+          VITE_SITE_URL: https://minibar.kz/
+          VITE_INDEXABLE: 'true'
+        run: npm run build
+      - name: Install FTPS client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends lftp
+      - name: Publish assets, then switch the home page
+        env:
+          LFTP_PASSWORD: ${{ secrets.HOSTER_FTPS_PASSWORD }}
+        run: |
+          : "${LFTP_PASSWORD:?Missing Hoster deployment credential}"
+          lftp <<'LFTP'
+          set cmd:fail-exit yes
+          set net:timeout 25
+          set net:max-retries 2
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          set ssl:verify-certificate yes
+          set xfer:use-temp-file yes
+          open --env-password -u minibar_publish ftp://pkz7.hoster.kz
+          mirror --reverse --transfer-all --no-perms --no-symlinks --exclude-glob index.html dist/ /
+          put dist/index.html -o /.index.next
+          mv /.index.next /index.html
+          bye
+          LFTP
