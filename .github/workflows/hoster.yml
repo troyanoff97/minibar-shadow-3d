@@ -32,6 +32,7 @@ jobs:
           VITE_SITE_URL: https://minibar.kz/
           VITE_INDEXABLE: 'true'
           VITE_INQUIRY_API: /api/inquiry.php
+          VITE_METRICA_ID: ${{ vars.MINIBAR_METRICA_ID }}
         run: |
           npm run build
           node scripts/build-inquiry.mjs

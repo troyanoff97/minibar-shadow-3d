@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { preload } from 'react-dom';
+import { trackGoal } from '../lib/metrics';
 import { birthday, discounted, money, packages, type PackageId } from '../config/menu';
 import { businessContacts, phoneUrl, whatsappUrl } from '../config/business';
 import { Icon } from '../components/Icon';
@@ -92,6 +93,7 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
         });
         if (response.ok && (await response.json()).ok === true) {
           setAcceptedPhone(phone);
+          trackGoal('inquiry_accepted');
           return;
         }
         if (response.status === 422) {
@@ -147,7 +149,7 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
     }
   }
   return (
-    <section className="inquiry section" id="inquiry">
+    <section className="inquiry section ym-hide-content" id="inquiry">
       <div className="wrap inquiry-layout">
         <div className="section-intro">
           <p className="kicker">Запрос на дату</p>
@@ -162,12 +164,12 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
           {(whatsappUrl || phoneUrl) && (
             <p className="fine inquiry-contacts">
               {whatsappUrl && (
-                <a href={whatsappUrl} target="_blank" rel="noreferrer">
+                <a href={whatsappUrl} target="_blank" rel="noreferrer" onClick={() => trackGoal('contact_whatsapp')}>
                   <Icon name="chat" size={17} /> Написать в WhatsApp
                 </a>
               )}
               {phoneUrl && (
-                <a href={phoneUrl} aria-label={'Позвонить по телефону ' + businessContacts.phone}>
+                <a href={phoneUrl} aria-label={'Позвонить по телефону ' + businessContacts.phone} onClick={() => trackGoal('contact_phone')}>
                   <Icon name="phone" size={16} /> {businessContacts.phone}
                 </a>
               )}
@@ -293,6 +295,7 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
                 <a
                   className="primary"
                   href={whatsappUrl + '?text=' + encodeURIComponent(draft)}
+                  onClick={() => trackGoal('contact_whatsapp')}
                   target="_blank"
                   rel="noreferrer"
                 >

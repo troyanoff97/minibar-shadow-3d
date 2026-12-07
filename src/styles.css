@@ -1143,6 +1143,39 @@ input[type='date'] {
 .result button:disabled {
   opacity: 0.6;
 }
+.analytics-settings {
+  background: none;
+  border: 0;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 10px 0;
+}
+.analytics-choice {
+  position: fixed;
+  z-index: 55;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 12px;
+  width: min(380px, calc(100% - 24px));
+  padding: 16px;
+  border: 1px solid #776549;
+  border-radius: 10px;
+  background: #241f18;
+  color: var(--ink);
+  box-shadow: 0 6px 28px #0008;
+}
+.analytics-choice strong { font-size: 18px; }
+.footer-row .analytics-choice p { margin: 6px 0 12px; font-size: 14px; line-height: 1.45; }
+.analytics-choice div { display: flex; gap: 10px; }
+.analytics-choice button {
+  border: 1px solid #ab8d63;
+  border-radius: 5px;
+  padding: 8px 14px;
+  min-height: 40px;
+  color: var(--ink);
+  background: transparent;
+}
+.analytics-choice button:hover, .analytics-choice button:focus-visible { background: #4a3826; }
 footer {
   border-top: 1px solid var(--line);
   padding: 25px 0;

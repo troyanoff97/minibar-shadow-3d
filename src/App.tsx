@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Header } from './components/Header';
+import { AnalyticsChoice } from './components/AnalyticsChoice';
+import { analyticsAvailable, trackGoal } from './lib/metrics';
 import { Icon, Logo, type IconName } from './components/Icon';
 import { useMotion } from './components/Motion';
 import { phoneUrl, whatsappUrl } from './config/business';
@@ -36,6 +38,10 @@ export default function App() {
   const [selected, select] = useState<PackageId>(''),
     [promo, setPromo] = useState(false),
     [showBar, setShowBar] = useState(false);
+  function selectPackage(id: PackageId) {
+    select(id);
+    if (id) trackGoal(id === 'light' ? 'package_light' : 'package_hard');
+  }
   useEffect(() => {
     const hero = document.querySelector('.hero-main')!;
     const inquiry = document.getElementById('inquiry')!;
@@ -96,7 +102,7 @@ export default function App() {
           </div>
           <Stats />
         </section>
-        <Packages selected={selected} select={select} setPromo={setPromo} />
+        <Packages selected={selected} select={selectPackage} setPromo={setPromo} />
         <Beer />
         <Atmosphere />
         <section className="why">
@@ -128,19 +134,20 @@ export default function App() {
           </div>
         </section>
         <Details />
-        <Inquiry selected={selected} select={select} promo={promo} setPromo={setPromo} />
+        <Inquiry selected={selected} select={selectPackage} promo={promo} setPromo={setPromo} />
       </main>
       <footer>
         <div className="wrap footer-row">
           <Logo />
           <p>Мобильный бар в аренду · Алматы</p>
+          {analyticsAvailable && <AnalyticsChoice />}
           <a href="#top">Наверх ↑</a>
         </div>
       </footer>
       {showBar && (whatsappUrl || phoneUrl) && (
         <aside className="contact-dock" aria-label="Быстрая связь с MINI BAR">
           {whatsappUrl && (
-            <a className="dock-chat" href={whatsappUrl} target="_blank" rel="noreferrer">
+            <a className="dock-chat" href={whatsappUrl} target="_blank" rel="noreferrer" onClick={() => trackGoal('contact_whatsapp')}>
               <span className="dock-icon"><Icon name="chat" size={23} /></span>
               <span>
                 <small>Есть вопросы?</small>
@@ -149,7 +156,7 @@ export default function App() {
             </a>
           )}
           {phoneUrl && (
-            <a className="dock-call" href={phoneUrl} aria-label="Позвонить по телефону в MINI BAR">
+            <a className="dock-call" href={phoneUrl} aria-label="Позвонить по телефону в MINI BAR" onClick={() => trackGoal('contact_phone')}>
               <Icon name="phone" size={18} /> <span>Позвонить</span>
             </a>
           )}

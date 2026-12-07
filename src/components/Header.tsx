@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Logo } from './Icon';
 import { whatsappUrl } from '../config/business';
+import { trackGoal } from '../lib/metrics';
 const links = [
   ['packages', 'Пакеты'],
   ['beer', 'Пиво'],
@@ -54,7 +55,7 @@ export function Header({ moving, reduce, toggle }: { moving: boolean; reduce: bo
         <div className="header-actions">
           <div className="desktop-motion">{motionButton}</div>
           {whatsappUrl ? (
-            <a className="outline-button head-cta" href={whatsappUrl} target="_blank" rel="noreferrer" aria-label="Написать MINI BAR в WhatsApp">
+            <a className="outline-button head-cta" href={whatsappUrl} target="_blank" rel="noreferrer" aria-label="Написать MINI BAR в WhatsApp" onClick={() => trackGoal('contact_whatsapp')}>
               <Icon name="chat" size={17} /> WhatsApp
             </a>
           ) : (
