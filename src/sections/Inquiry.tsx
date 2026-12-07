@@ -178,13 +178,15 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
           {acceptedPhone && <InquiryReceipt phone={acceptedPhone} onClose={closeReceipt} />}
           <form
             ref={formRef}
+            method="post"
             className={acceptedPhone ? 'inquiry-form-covered' : undefined}
             tabIndex={-1}
             onSubmit={prepare}
             onChange={clear}
             aria-busy={sending}
           >
-            <fieldset className="form-grid" disabled={sending}>
+            <noscript>Для отправки формы включите JavaScript или напишите нам в WhatsApp.</noscript>
+            <fieldset className="form-grid" disabled={!minDate || sending}>
               <label className="wide">
                 Телефон для связи <span className="accent">*</span>
                 <input
@@ -262,7 +264,6 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
                     : pack.name + ' по акции — ' + money(pack.priceKzt)}. Итог подтвердит бар.
                 </p>
               )}
-              {direct && <p className="fine wide">При отправке телефон и детали заявки получат сотрудники MINI BAR в Telegram, чтобы связаться с вами.</p>}
               <button className="primary wide" type="submit">
                 {sending ? 'Отправляем…' : direct ? 'Отправить заявку' : 'Подготовить запрос'} <Icon name="arrow" />
               </button>
