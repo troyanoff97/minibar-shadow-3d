@@ -96,6 +96,9 @@ const managedTags = [
   meta('name', 'twitter:title', og.title),
   meta('name', 'twitter:description', og.description),
 ];
+if (indexable && siteUrl === 'https://minibar.kz/') {
+  managedTags.push(meta('name', 'google-site-verification', 'SPhafz21KYslYmYzGungyYcqHI9S8l5X4m3Poj04sD8'));
+}
 if (siteUrl) {
   const image = new URL('media/share.jpg', siteUrl).href;
   managedTags.push(
