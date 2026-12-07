@@ -253,7 +253,7 @@ export function Inquiry({ selected, select, promo, setPromo }: Props) {
                       : pack.name + ' по акции — ' + money(pack.priceKzt)}. Итог подтвердит бар.
                   </p>
                 )}
-                {direct && <p className="fine wide">При отправке телефон и детали заявки получит администратор MINI BAR в личном чате Telegram.</p>}
+                {direct && <p className="fine wide">При отправке телефон и детали заявки получат сотрудники MINI BAR в Telegram, чтобы связаться с вами.</p>}
                 <button className="primary wide" type="submit">
                   {sending ? 'Отправляем…' : direct ? 'Отправить заявку' : 'Подготовить запрос'} <Icon name="arrow" />
                 </button>

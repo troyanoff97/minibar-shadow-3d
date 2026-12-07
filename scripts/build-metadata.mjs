@@ -79,21 +79,39 @@ if (indexable && !siteUrl) {
 
 const escapeMarkup = (value) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[char]));
 const robotsContent = indexable ? 'index, follow' : 'noindex, follow';
-const managedTags = [`    <meta name="robots" content="${robotsContent}" />`];
-const seo = JSON.parse(await readFile(join(projectRoot,'src/config/seo.json'),'utf8'));
-const schema = JSON.parse(await readFile(join(projectRoot,'src/config/service.schema.json'),'utf8'));
-managedTags.push(
-  `<meta name="description" content="${escapeMarkup(seo.description)}" />`,
-  `<meta property="og:title" content="${escapeMarkup(seo.openGraph.title)}" />`,
-  `<meta property="og:description" content="${escapeMarkup(seo.openGraph.description)}" />`,
-  `<script type="application/ld+json">${JSON.stringify(schema).replace(/</g,'\\u003c')}</script>`,
-);
+const seo = JSON.parse(await readFile(join(projectRoot, 'src/config/seo.json'), 'utf8'));
+const og = seo.openGraph;
+const schema = JSON.parse(await readFile(join(projectRoot, 'src/config/service.schema.json'), 'utf8'));
+const meta = (attribute, key, value) => `<meta ${attribute}="${key}" content="${escapeMarkup(value)}" />`;
+const managedTags = [
+  `<title>${escapeMarkup(seo.title)}</title>`,
+  meta('name', 'description', seo.description),
+  meta('name', 'robots', robotsContent),
+  meta('property', 'og:type', og.type),
+  meta('property', 'og:site_name', 'MINI BAR'),
+  meta('property', 'og:locale', og.locale),
+  meta('property', 'og:title', og.title),
+  meta('property', 'og:description', og.description),
+  meta('name', 'twitter:card', 'summary_large_image'),
+  meta('name', 'twitter:title', og.title),
+  meta('name', 'twitter:description', og.description),
+];
 if (siteUrl) {
-  managedTags.push(`<meta property="og:image" content="${escapeMarkup(new URL('media/share.jpg',siteUrl).href)}" />`);
-  managedTags.push(`<meta property="og:image:alt" content="${escapeMarkup(seo.openGraph.image.alt)}" />`);
-  managedTags.push(`    <link rel="canonical" href="${escapeMarkup(siteUrl)}" />`);
-  managedTags.push(`    <meta property="og:url" content="${escapeMarkup(siteUrl)}" />`);
+  const image = new URL('media/share.jpg', siteUrl).href;
+  managedTags.push(
+    `<link rel="canonical" href="${escapeMarkup(siteUrl)}" />`,
+    meta('property', 'og:url', siteUrl),
+    meta('property', 'og:image', image),
+    meta('property', 'og:image:secure_url', image),
+    meta('property', 'og:image:type', 'image/jpeg'),
+    meta('property', 'og:image:width', '1200'),
+    meta('property', 'og:image:height', '630'),
+    meta('property', 'og:image:alt', og.image.alt),
+    meta('name', 'twitter:image', image),
+    meta('name', 'twitter:image:alt', og.image.alt),
+  );
 }
+managedTags.push(`<script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`);
 
 let html = await readFile(join(distRoot, 'index.html'), 'utf8');
 if (!/<\/head\s*>/i.test(html)) throw new Error('dist/index.html must contain a closing head tag.');

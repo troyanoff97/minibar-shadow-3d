@@ -6,6 +6,8 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex');
 
+require_once __DIR__ . '/team.php';
+
 function reply(int $status, array $payload): void {
     http_response_code($status);
     echo json_encode($payload);
@@ -34,11 +36,18 @@ $private = dirname(__DIR__, 2) . '/minibar-private';
 $configFile = $private . '/telegram.json';
 $config = is_readable($configFile) ? json_decode(file_get_contents($configFile), true) : null;
 $token = $config['bot_token'] ?? '';
-$chat = (string) ($config['admin_chat_id'] ?? '');
 $rates = json_decode((string) @file_get_contents(__DIR__ . '/rates.json'), true);
 $ready = is_string($token) && preg_match('/^\d+:[A-Za-z0-9_-]{30,}$/D', $token)
-    && preg_match('/^[1-9]\d{0,15}$/D', $chat) && !empty($rates['packages'])
+    && !empty($rates['packages'])
     && is_writable($private) && extension_loaded('curl') && extension_loaded('pdo_sqlite');
+try {
+    if ($ready) {
+        $db = teamDatabase($private, $config);
+        $ready = (bool) $db->query('SELECT 1 FROM subscribers WHERE active = 1 LIMIT 1')->fetchColumn();
+    }
+} catch (Throwable $error) {
+    $ready = false;
+}
 if ($method === 'GET') {
     reply(200, ['ready' => (bool) $ready]);
 }
@@ -102,12 +111,12 @@ $message = implode("\n", $lines);
 $ref = hash_hmac('sha256', $message, $token);
 $source = hash_hmac('sha256', $_SERVER['REMOTE_ADDR'] ?? '', $token);
 try {
-    $db = new PDO('sqlite:' . $private . '/inquiry-state.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-    $db->exec('PRAGMA busy_timeout = 2500');
     $db->exec('CREATE TABLE IF NOT EXISTS requests (ref TEXT PRIMARY KEY, source TEXT, created INTEGER, state TEXT)');
+    $db->exec('CREATE TABLE IF NOT EXISTS deliveries (ref TEXT, chat TEXT, state TEXT, PRIMARY KEY (ref, chat))');
     $db->exec('BEGIN IMMEDIATE');
     $now = time();
     $db->prepare('DELETE FROM requests WHERE created < ?')->execute([$now - 600]);
+    $db->exec('DELETE FROM deliveries WHERE ref NOT IN (SELECT ref FROM requests)');
     $query = $db->prepare('SELECT state, created FROM requests WHERE ref = ?');
     $query->execute([$ref]);
     $previous = $query->fetch(PDO::FETCH_ASSOC);
@@ -128,24 +137,53 @@ try {
         reply(429, ['error' => 'limit']);
     }
     $db->prepare("INSERT OR REPLACE INTO requests VALUES (?, ?, ?, 'sending')")->execute([$ref, $source, $now]);
+    $db->prepare("INSERT INTO deliveries SELECT ?, chat, 'retry' FROM subscribers
+        WHERE active = 1 AND NOT EXISTS (SELECT 1 FROM deliveries WHERE ref = ?)")->execute([$ref, $ref]);
+    $waiting = $db->prepare("SELECT d.chat FROM deliveries d JOIN subscribers s ON s.chat = d.chat
+        WHERE d.ref = ? AND d.state = 'retry' AND s.active = 1");
+    $waiting->execute([$ref]);
+    $chats = $waiting->fetchAll(PDO::FETCH_COLUMN);
     $db->exec('COMMIT');
 
-    $curl = curl_init('https://api.telegram.org/bot' . $token . '/sendMessage');
-    curl_setopt_array($curl, [
-        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 10,
-        CURLOPT_POSTFIELDS => http_build_query(['chat_id' => $chat, 'text' => $message]),
-    ]);
-    $response = curl_exec($curl);
-    $code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-    $result = is_string($response) ? json_decode($response, true) : null;
-    $sent = $code === 200 && ($result['ok'] ?? false) === true
-        && !empty($result['result']['message_id']) && ($result['result']['chat']['type'] ?? '') === 'private'
-        && (string) ($result['result']['chat']['id'] ?? '') === $chat;
-    // An ambiguous timeout may have delivered the message. Keep the reservation.
-    if ($sent || ($result['ok'] ?? null) === false) {
-        $db->prepare('UPDATE requests SET state = ? WHERE ref = ?')->execute([$sent ? 'sent' : 'failed', $ref]);
+    // Record each recipient separately. Retrying a partial delivery must never
+    // send a second copy to a colleague who already received the first one.
+    $multi = curl_multi_init();
+    curl_multi_setopt($multi, CURLMOPT_MAX_HOST_CONNECTIONS, 8);
+    $handles = [];
+    foreach ($chats as $chat) {
+        $curl = curl_init('https://api.telegram.org/bot' . $token . '/sendMessage');
+        curl_setopt_array($curl, [
+            CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 10,
+            CURLOPT_POSTFIELDS => http_build_query(['chat_id' => $chat, 'text' => $message]),
+        ]);
+        curl_multi_add_handle($multi, $curl);
+        $handles[] = [$chat, $curl];
     }
+    do {
+        $code = curl_multi_exec($multi, $running);
+        if ($running && $code === CURLM_OK && curl_multi_select($multi, 0.5) === -1) usleep(10000);
+    } while ($running && $code === CURLM_OK);
+    $save = $db->prepare('UPDATE deliveries SET state = ? WHERE ref = ? AND chat = ?');
+    foreach ($handles as [$chat, $curl]) {
+        $response = json_decode((string) curl_multi_getcontent($curl), true);
+        $ok = curl_getinfo($curl, CURLINFO_HTTP_CODE) === 200 && ($response['ok'] ?? false) === true
+            && !empty($response['result']['message_id']) && ($response['result']['chat']['type'] ?? '') === 'private'
+            && (string) ($response['result']['chat']['id'] ?? '') === (string) $chat;
+        $blocked = ($response['error_code'] ?? 0) === 403;
+        if ($blocked) $db->prepare('UPDATE subscribers SET active = 0 WHERE chat = ?')->execute([$chat]);
+        $state = $ok ? 'sent' : (($response['ok'] ?? null) === false ? 'retry' : 'uncertain');
+        $save->execute([$state, $ref, $chat]);
+        curl_multi_remove_handle($multi, $curl);
+    }
+    $summary = $db->prepare("SELECT SUM(d.state = 'sent') AS sent,
+        SUM(d.state != 'sent' AND s.active = 1) AS outstanding FROM deliveries d
+        JOIN subscribers s ON s.chat = d.chat WHERE d.ref = ?");
+    $summary->execute([$ref]);
+    $totals = $summary->fetch(PDO::FETCH_ASSOC);
+    $summary->closeCursor();
+    $sent = (int) $totals['sent'] > 0 && (int) $totals['outstanding'] === 0;
+    $db->prepare('UPDATE requests SET state = ? WHERE ref = ?')->execute([$sent ? 'sent' : 'failed', $ref]);
     reply($sent ? 200 : 502, $sent ? ['ok' => true] : ['error' => 'unconfirmed']);
 } catch (Throwable $error) {
     reply(503, ['error' => 'unconfirmed']);
