@@ -68,13 +68,13 @@ export default function App() {
                 <h1 id="hero-title">
                   <span className="kicker">
                     <i />
-                    Выездной бар в Алматы
-                  </span>
+                    Выездной бар в Алматы.
+                  </span>{' '}
                   <span className="hero-title">
                     Маленький <br />
                     бар.{' '}
                     <em>
-                      Большой
+                      Большой{' '}
                       <br />
                       вечер.
                     </em>

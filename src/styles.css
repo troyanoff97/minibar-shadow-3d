@@ -1,6 +1,6 @@
 @font-face {
   font-family: Condensed;
-  src: url('/media/fonts/OpenSans-CondBold.ttf') format('truetype');
+  src: url('/media/fonts/OpenSans-CondBold.woff2') format('woff2');
   font-weight: 700;
   font-display: swap;
 }

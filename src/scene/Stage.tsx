@@ -32,11 +32,13 @@ export function Stage({ moving }: { moving: boolean }) {
     const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
     if (nav.connection?.saveData || (nav.deviceMemory ?? 8) <= 2 || !window.WebGL2RenderingContext) return;
     setAvailable(true);
+    const narrow = matchMedia('(max-width: 760px)');
     let visible = false;
+    let signInView = false;
     const sync = () => {
       const show = visible && !document.hidden;
       setActive(show);
-      if (show) setStarted(true);
+      if (show && (!narrow.matches || signInView)) setStarted(true);
     };
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -45,14 +47,20 @@ export function Stage({ moving }: { moving: boolean }) {
     observer.observe(stage.current!);
     // The marker covers the sign in the shared photograph and camera frame.
     const plaqueObserver = new IntersectionObserver(
-      ([entry]) => setPlaqueVisible(entry.intersectionRatio >= 0.99),
+      ([entry]) => {
+        signInView = entry.intersectionRatio >= 0.99;
+        setPlaqueVisible(signInView);
+        sync();
+      },
       { threshold: 0.99 },
     );
     plaqueObserver.observe(plaqueArea.current!);
+    narrow.addEventListener('change', sync);
     document.addEventListener('visibilitychange', sync);
     return () => {
       observer.disconnect();
       plaqueObserver.disconnect();
+      narrow.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
     };
   }, []);

@@ -2,6 +2,8 @@ import { readFile, writeFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import { packages, photos } from '../src/config/menu.ts';
+import { businessContacts } from '../src/config/business.ts';
 
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const distRoot = join(projectRoot, 'dist');
@@ -78,17 +80,74 @@ if (indexable && !siteUrl) {
 }
 
 const escapeMarkup = (value) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[char]));
-const robotsContent = indexable ? 'index, follow' : 'noindex, follow';
+const robotsContent = indexable ? 'index, follow, max-image-preview:large' : 'noindex, follow';
 const seo = JSON.parse(await readFile(join(projectRoot, 'src/config/seo.json'), 'utf8'));
 const og = seo.openGraph;
-const schema = JSON.parse(await readFile(join(projectRoot, 'src/config/service.schema.json'), 'utf8'));
+const service = JSON.parse(await readFile(join(projectRoot, 'src/config/service.schema.json'), 'utf8'));
+const brand = 'MINI BAR';
+const offers = packages.map((p) => ({
+  '@type': 'Offer',
+  name: p.name,
+  price: p.priceKzt,
+  priceCurrency: 'KZT',
+  ...(siteUrl && { url: new URL('#package-' + p.id, siteUrl).href }),
+  itemOffered: {
+    '@type': 'Service',
+    name: 'Пакет ' + p.name,
+    description: p.liters + ' л пива, ' + p.hours + ' ч. ' + p.description,
+  },
+}));
+const catalog = { '@type': 'OfferCatalog', name: 'Пакеты аренды MINI BAR', itemListElement: offers };
+const listing = { ...service, hasOfferCatalog: catalog };
+const graph = [listing];
+if (siteUrl) {
+  const organization = { '@id': siteUrl + '#organization' };
+  const website = { '@id': siteUrl + '#website' };
+  const mainService = { '@id': siteUrl + '#service' };
+  Object.assign(listing, mainService, { provider: organization, url: siteUrl });
+  const photo = photos[0];
+  graph.push(
+    {
+      ...organization,
+      '@type': 'Organization',
+      name: brand,
+      url: siteUrl,
+      telephone: businessContacts.phone,
+      areaServed: service.areaServed,
+    },
+    {
+      ...website,
+      '@type': 'WebSite',
+      name: brand,
+      url: siteUrl,
+      inLanguage: 'ru',
+      publisher: organization,
+    },
+    {
+      '@type': 'WebPage',
+      '@id': siteUrl,
+      url: siteUrl,
+      name: seo.title,
+      description: seo.description,
+      inLanguage: 'ru',
+      isPartOf: website,
+      mainEntity: mainService,
+      primaryImageOfPage: {
+        '@type': 'ImageObject',
+        contentUrl: new URL('media/photos/' + photo.id + '.webp', siteUrl).href,
+        caption: photo.alt,
+      },
+    },
+  );
+}
+const schema = { '@context': 'https://schema.org', '@graph': graph };
 const meta = (attribute, key, value) => `<meta ${attribute}="${key}" content="${escapeMarkup(value)}" />`;
 const managedTags = [
   `<title>${escapeMarkup(seo.title)}</title>`,
   meta('name', 'description', seo.description),
   meta('name', 'robots', robotsContent),
   meta('property', 'og:type', og.type),
-  meta('property', 'og:site_name', 'MINI BAR'),
+  meta('property', 'og:site_name', brand),
   meta('property', 'og:locale', og.locale),
   meta('property', 'og:title', og.title),
   meta('property', 'og:description', og.description),
@@ -136,7 +195,18 @@ await writeFile(join(distRoot, 'index.html'), html, 'utf8');
 
 if (indexable && siteUrl) {
   const sitemapUrl = new URL('sitemap.xml', siteUrl).href;
-  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${escapeMarkup(siteUrl)}</loc></url>\n</urlset>\n`;
+  const imageEntries = photos.map(({ id }) => {
+    const url = new URL('media/photos/' + id + '.webp', siteUrl).href;
+    return '    <image:image><image:loc>' + escapeMarkup(url) + '</image:loc></image:image>';
+  });
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>${escapeMarkup(siteUrl)}</loc>
+${imageEntries.join('\n')}
+  </url>
+</urlset>
+`;
   await writeFile(join(distRoot, 'sitemap.xml'), sitemap, 'utf8');
   await writeFile(join(distRoot, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${sitemapUrl}\n`, 'utf8');
 } else {

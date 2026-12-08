@@ -36,6 +36,7 @@ jobs:
         run: |
           npm run build
           node scripts/build-inquiry.mjs
+          install -m 0644 server/production.htaccess dist/.htaccess
       - name: Install FTPS client
         run: |
           sudo apt-get update -qq

@@ -12,7 +12,7 @@ export function Packages({ selected, select, setPromo }: PackageProps) {
       <div className="wrap">
         <div className="section-heading">
           <div>
-            <p className="kicker">Акция на аренду MINI BAR</p>
+            <p className="kicker">Пакеты аренды MINI BAR</p>
             <h2>
               Ваша выгода — <em>{money(packages[0].previousPriceKzt - packages[0].priceKzt)}</em>
             </h2>
@@ -23,7 +23,7 @@ export function Packages({ selected, select, setPromo }: PackageProps) {
         </div>
         <div className="package-grid">
           {packages.map((p) => (
-            <article key={p.id} className={'package-card ' + p.id}>
+            <article key={p.id} id={'package-' + p.id} className={'package-card ' + p.id}>
               <div className="pack-top">
                 <h3>{p.name}</h3>
                 <span>
